@@ -553,10 +553,11 @@ export function TodayPanel({
                   <button
                     type="button"
                     onClick={() => adjustHabit(h.key, -15)}
-                    className="px-1.5 py-1 rounded-md text-xs font-mono border hover:opacity-80"
+                    className="px-1.5 py-1 rounded-md text-xs font-mono font-semibold hover:opacity-90"
                     style={{
-                      backgroundColor: 'var(--surface)',
-                      borderColor: 'var(--border-strong)',
+                      backgroundColor: h.softBg,
+                      color: h.color,
+                      border: `1px solid ${h.color}`,
                     }}
                   >
                     -15
