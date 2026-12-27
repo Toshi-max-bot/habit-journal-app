@@ -542,7 +542,7 @@ export function HabitDashboard({
               }}
             >
               {[
-                { id: 'today' as const, label: '📋 今日＆音声' },
+                { id: 'today' as const, label: '📋 今日の記録' },
                 { id: 'charts' as const, label: '📊 棒＆折れ線グラフ' },
                 { id: 'summary' as const, label: '🏆 週間目標＆相関' },
               ].map((t) => (
@@ -611,7 +611,7 @@ export function HabitDashboard({
           }}
         >
           <ClipboardList className="w-4 h-4" />
-          <span>今日＆声</span>
+          <span>今日の記録</span>
         </button>
         <button
           type="button"
