@@ -26,7 +26,118 @@ export function WeeklySummary({
   onUpdateGoals,
 }: WeeklySummaryProps) {
   const [editingGoals, setEditingGoals] = useState(false)
-  const [draftGoals, setDraftGoals] = useState<UserGoals>(goals)
+  const [draftInputs, setDraftInputs] = useState<Record<string, string>>({})
+  const [baseWeights, setBaseWeights] = useState<Record<string, number>>({})
+
+  const openGoalEditor = () => {
+    setDraftInputs({
+      daily_target_min: String(goals.daily_target_min),
+      weekly_reading_min: String(goals.weekly_reading_min),
+      weekly_exercise_min: String(goals.weekly_exercise_min),
+      weekly_it_min: String(goals.weekly_it_min),
+      weekly_lang_min: String(goals.weekly_lang_min),
+      weekly_cert_min: String(goals.weekly_cert_min),
+    })
+    setBaseWeights({
+      weekly_reading_min: goals.weekly_reading_min,
+      weekly_exercise_min: goals.weekly_exercise_min,
+      weekly_it_min: goals.weekly_it_min,
+      weekly_lang_min: goals.weekly_lang_min,
+      weekly_cert_min: goals.weekly_cert_min,
+    })
+    setEditingGoals((v) => !v)
+  }
+
+  const normalizeDigits = (raw: string) =>
+    raw
+      .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+      .replace(/[^0-9]/g, '')
+
+  const allocateWeeklyGoals = (
+    dailyMin: number,
+    weights: Record<string, number>
+  ): Record<string, string> => {
+    const weeklyTotal = dailyMin * 7
+    const fields = HABIT_META.map((h) => h.goalField)
+    const activeFields = fields.filter((f) => (weights[f] ?? 0) > 0)
+    const targetFields = activeFields.length > 0 ? activeFields : fields
+    const weightSum =
+      activeFields.length > 0
+        ? activeFields.reduce((acc, f) => acc + (weights[f] ?? 0), 0)
+        : targetFields.length
+
+    const rawShares = targetFields.map((f) => {
+      const w = activeFields.length > 0 ? (weights[f] ?? 0) : 1
+      const exact = (weeklyTotal * w) / weightSum
+      const floored = Math.floor(exact)
+      return { field: f, floored, frac: exact - floored }
+    })
+
+    let remainder =
+      weeklyTotal - rawShares.reduce((acc, item) => acc + item.floored, 0)
+    const sortedByFrac = [...rawShares].sort((a, b) => b.frac - a.frac)
+    const allocated: Record<string, number> = {}
+    fields.forEach((f) => {
+      allocated[f] = 0
+    })
+    rawShares.forEach((item) => {
+      allocated[item.field] = item.floored
+    })
+    for (let i = 0; i < sortedByFrac.length && remainder > 0; i++) {
+      allocated[sortedByFrac[i].field] += 1
+      remainder -= 1
+    }
+
+    const result: Record<string, string> = {}
+    fields.forEach((f) => {
+      result[f] = String(allocated[f])
+    })
+    return result
+  }
+
+  const handleDailyTargetInput = (raw: string) => {
+    const digits = normalizeDigits(raw)
+    const parsed = parseInt(digits, 10)
+    if (!Number.isNaN(parsed) && parsed > 0) {
+      const prorated = allocateWeeklyGoals(parsed, baseWeights)
+      setDraftInputs((prev) => ({
+        ...prev,
+        ...prorated,
+        daily_target_min: digits,
+      }))
+    } else {
+      setDraftInputs((prev) => ({ ...prev, daily_target_min: digits }))
+    }
+  }
+
+  const handleCategoryGoalInput = (field: string, raw: string) => {
+    const digits = normalizeDigits(raw)
+    const parsed = parseInt(digits, 10)
+    setDraftInputs((prev) => ({ ...prev, [field]: digits }))
+    setBaseWeights((prev) => ({
+      ...prev,
+      [field]: Number.isNaN(parsed) ? 0 : parsed,
+    }))
+  }
+
+  const handleSaveGoals = () => {
+    const parseOr = (key: string, fallback: number, min: number) => {
+      const raw = draftInputs[key] ?? ''
+      if (raw === '') return min === 0 ? 0 : fallback
+      const n = parseInt(raw, 10)
+      return Number.isNaN(n) ? fallback : Math.max(min, n)
+    }
+    onUpdateGoals({
+      ...goals,
+      daily_target_min: parseOr('daily_target_min', goals.daily_target_min, 15),
+      weekly_reading_min: parseOr('weekly_reading_min', goals.weekly_reading_min, 0),
+      weekly_exercise_min: parseOr('weekly_exercise_min', goals.weekly_exercise_min, 0),
+      weekly_it_min: parseOr('weekly_it_min', goals.weekly_it_min, 0),
+      weekly_lang_min: parseOr('weekly_lang_min', goals.weekly_lang_min, 0),
+      weekly_cert_min: parseOr('weekly_cert_min', goals.weekly_cert_min, 0),
+    })
+    setEditingGoals(false)
+  }
 
   const todayISO = getTodayISO()
 
@@ -129,10 +240,7 @@ export function WeeklySummary({
         </div>
         <button
           type="button"
-          onClick={() => {
-            setDraftGoals(goals)
-            setEditingGoals((v) => !v)
-          }}
+          onClick={openGoalEditor}
           className="px-2.5 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 hover:opacity-85"
           style={{
             backgroundColor: 'var(--surface-subtle)',
@@ -152,23 +260,33 @@ export function WeeklySummary({
             borderColor: 'var(--primary)',
           }}
         >
-          <div className="text-xs font-bold">週間目標（分）＆1日目標を設定</div>
+          <div>
+            <div className="text-xs font-bold">週間目標（分）＆1日目標を設定</div>
+            <div className="text-xs mt-0.5" style={{ color: 'var(--fg-muted)' }}>
+              1日合計目標を入力すると、入力済みカテゴリの比率で1週間分（×7日）を自動按分します
+            </div>
+          </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             <label className="text-xs space-y-1">
-              <span style={{ color: 'var(--fg-muted)' }}>1日合計目標(分)</span>
+              <span style={{ color: 'var(--fg-muted)' }}>
+                1日合計目標(分)
+                {parseInt(draftInputs.daily_target_min ?? '', 10) > 0 && (
+                  <span className="ml-1 font-mono">
+                    → 週{parseInt(draftInputs.daily_target_min ?? '0', 10) * 7}分
+                  </span>
+                )}
+              </span>
               <input
-                type="number"
-                value={draftGoals.daily_target_min}
-                onChange={(e) =>
-                  setDraftGoals((g) => ({
-                    ...g,
-                    daily_target_min: Math.max(15, parseInt(e.target.value || '0', 10)),
-                  }))
-                }
-                className="w-full rounded-lg border px-2 py-1 font-mono"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                value={draftInputs.daily_target_min ?? ''}
+                onChange={(e) => handleDailyTargetInput(e.target.value)}
+                className="w-full rounded-lg border px-2.5 py-1.5 font-mono focus:outline-none"
                 style={{
                   backgroundColor: 'var(--surface)',
                   borderColor: 'var(--border-strong)',
+                  color: 'var(--fg)',
                 }}
               />
             </label>
@@ -178,18 +296,16 @@ export function WeeklySummary({
                   {h.emoji} {h.shortLabel} 週目標(分)
                 </span>
                 <input
-                  type="number"
-                  value={draftGoals[h.goalField]}
-                  onChange={(e) =>
-                    setDraftGoals((g) => ({
-                      ...g,
-                      [h.goalField]: Math.max(0, parseInt(e.target.value || '0', 10)),
-                    }))
-                  }
-                  className="w-full rounded-lg border px-2 py-1 font-mono"
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  value={draftInputs[h.goalField] ?? ''}
+                  onChange={(e) => handleCategoryGoalInput(h.goalField, e.target.value)}
+                  className="w-full rounded-lg border px-2.5 py-1.5 font-mono focus:outline-none"
                   style={{
                     backgroundColor: 'var(--surface)',
                     borderColor: 'var(--border-strong)',
+                    color: 'var(--fg)',
                   }}
                 />
               </label>
@@ -209,10 +325,7 @@ export function WeeklySummary({
             </button>
             <button
               type="button"
-              onClick={() => {
-                onUpdateGoals(draftGoals)
-                setEditingGoals(false)
-              }}
+              onClick={handleSaveGoals}
               className="px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1"
               style={{
                 backgroundColor: 'var(--primary)',
@@ -235,9 +348,10 @@ export function WeeklySummary({
       >
         {HABIT_META.map((h) => {
           const sum = last7.reduce((acc, d) => acc + d[h.field], 0)
-          const goal = Math.max(1, goals[h.goalField])
-          const pct = Math.round((sum / goal) * 100)
-          const barW = Math.min(100, pct)
+          const rawGoal = goals[h.goalField]
+          const hasGoal = rawGoal > 0
+          const pct = hasGoal ? Math.round((sum / rawGoal) * 100) : 0
+          const barW = hasGoal ? Math.min(100, pct) : 0
           return (
             <div key={h.key} className="space-y-1.5">
               <div className="flex items-center justify-between text-xs gap-2">
@@ -251,7 +365,7 @@ export function WeeklySummary({
                 <span className="font-mono tabular-nums">
                   <strong>{formatHoursMins(sum)}</strong>{' '}
                   <span style={{ color: 'var(--fg-muted)' }}>
-                    / {formatHoursMins(goal)} ({pct}%)
+                    {hasGoal ? `/ ${formatHoursMins(rawGoal)} (${pct}%)` : '/ 目標未設定'}
                   </span>
                 </span>
               </div>
