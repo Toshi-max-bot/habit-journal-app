@@ -82,15 +82,17 @@ function extractScore(text: string, keywords: string[]): number | null {
 }
 
 function inferMood(text: string, mental?: number): string | null {
-  if (/絶好調|最高|めっちゃいい|すごく充実|ベスト/.test(text)) return '🔥 絶好調'
-  if (/達成感|集中できた|はかどった|スッキリ|嬉しい|できた/.test(text)) return '😆 達成感'
-  if (/眠い|睡眠不足|ねむ/.test(text)) return '😴 眠い'
-  if (/疲れ|だるい|しんどい|バタバタ|ハード/.test(text)) return '😮‍💨 疲労'
+  if (/最高|絶好調|めっちゃいい|すごく充実|ベスト/.test(text)) return '🔥 最高'
+  if (/順調|達成感|集中できた|はかどった|スッキリ|嬉しい|できた/.test(text)) return '😆 順調'
+  if (/ツライ|つらい|辛い|しんどい|きつい|限界/.test(text)) return '😫 ツライ'
+  if (/イマイチ|いまいち|疲れ|だるい|眠い|睡眠不足|バタバタ/.test(text)) return '😮‍💨 イマイチ'
+  if (/ふつう|普通|まあまあ/.test(text)) return '🙂 ふつう'
   if (typeof mental === 'number') {
-    if (mental >= 9) return '🔥 絶好調'
-    if (mental >= 8) return '😆 達成感'
-    if (mental >= 6) return '🙂 順調'
-    return '😮‍💨 疲労'
+    if (mental >= 9) return '🔥 最高'
+    if (mental >= 7) return '😆 順調'
+    if (mental >= 5) return '🙂 ふつう'
+    if (mental >= 3) return '😮‍💨 イマイチ'
+    return '😫 ツライ'
   }
   return null
 }

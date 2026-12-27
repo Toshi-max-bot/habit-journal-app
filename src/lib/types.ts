@@ -38,11 +38,11 @@ export const DEFAULT_GOALS: UserGoals = {
 }
 
 export const MOOD_OPTIONS = [
-  '🔥 絶好調',
-  '😆 達成感',
-  '🙂 順調',
-  '😮‍💨 疲労',
-  '😴 眠い',
+  '🔥 最高',
+  '😆 順調',
+  '🙂 ふつう',
+  '😮‍💨 イマイチ',
+  '😫 ツライ',
 ] as const
 
 export interface HabitMeta {
@@ -229,27 +229,27 @@ export function createEmptyLog(logDate: string): DailyLog {
     sleep_hours: 7.0,
     mental_score: 7,
     physical_score: 7,
-    mood: '🙂 順調',
+    mood: '🙂 ふつう',
     note: '',
   }
 }
 
 export function generateSampleLogs(anchorDateISO: string): DailyLog[] {
   const presets: Array<Omit<DailyLog, 'log_date'>> = [
-    { reading_min: 30, exercise_min: 20, it_min: 50, lang_min: 20, cert_min: 45, sleep_hours: 7.0, mental_score: 7, physical_score: 7, mood: '🙂 順調', note: '朝の15分読書からスタート。週の立ち上がりが安定してきた。' },
-    { reading_min: 25, exercise_min: 30, it_min: 55, lang_min: 20, cert_min: 50, sleep_hours: 7.5, mental_score: 8, physical_score: 8, mood: '🙂 順調', note: 'ランニング後にシャワーを浴びてすぐ資格＆ITに入るルーティンがハマった。' },
-    { reading_min: 35, exercise_min: 0, it_min: 45, lang_min: 25, cert_min: 40, sleep_hours: 6.5, mental_score: 7, physical_score: 6, mood: '🙂 順調', note: '筋肉痛のため運動は休養日。英語シャドーイングを長めに実施。' },
-    { reading_min: 30, exercise_min: 25, it_min: 65, lang_min: 20, cert_min: 55, sleep_hours: 7.0, mental_score: 8, physical_score: 7, mood: '😆 達成感', note: 'ITと資格の知識がつながってきて理解スピードが上がった実感あり。' },
-    { reading_min: 20, exercise_min: 15, it_min: 40, lang_min: 15, cert_min: 30, sleep_hours: 5.5, mental_score: 5, physical_score: 5, mood: '😴 眠い', note: '睡眠5.5時間で眠気が強かった。やはり7時間確保が大事。' },
-    { reading_min: 50, exercise_min: 45, it_min: 95, lang_min: 35, cert_min: 90, sleep_hours: 8.0, mental_score: 9, physical_score: 9, mood: '🔥 絶好調', note: '8時間睡眠＋朝ロングラン＋資格90分＋開発演習。一気に伸びた日！' },
-    { reading_min: 45, exercise_min: 30, it_min: 80, lang_min: 30, cert_min: 75, sleep_hours: 7.5, mental_score: 8, physical_score: 8, mood: '😆 達成感', note: '英語ニュースが前よりスッと聞き取れて嬉しい。資格模試も合格圏。' },
-    { reading_min: 30, exercise_min: 25, it_min: 60, lang_min: 20, cert_min: 45, sleep_hours: 7.0, mental_score: 7, physical_score: 7, mood: '🙂 順調', note: '月曜からIT60分・資格45分をキープできたのは大きい。' },
-    { reading_min: 40, exercise_min: 30, it_min: 65, lang_min: 25, cert_min: 55, sleep_hours: 7.5, mental_score: 8, physical_score: 8, mood: '🙂 順調', note: '睡眠7.5時間で頭がクリア。読書が面白くて予定より10分延長。' },
-    { reading_min: 25, exercise_min: 0, it_min: 50, lang_min: 20, cert_min: 35, sleep_hours: 6.0, mental_score: 6, physical_score: 5, mood: '😮‍💨 疲労', note: '睡眠6時間でややだるい。運動は休んだが学習の連続記録は死守。' },
-    { reading_min: 35, exercise_min: 35, it_min: 70, lang_min: 25, cert_min: 60, sleep_hours: 7.5, mental_score: 8, physical_score: 8, mood: '😆 達成感', note: '朝活で先に運動と資格を済ませたので夜の時間も余裕ができた！' },
-    { reading_min: 40, exercise_min: 25, it_min: 65, lang_min: 30, cert_min: 50, sleep_hours: 7.0, mental_score: 8, physical_score: 7, mood: '🙂 順調', note: '夜の時間を有効活用。英語リスニングと資格の復習を完走。' },
-    { reading_min: 55, exercise_min: 45, it_min: 105, lang_min: 40, cert_min: 90, sleep_hours: 8.5, mental_score: 9, physical_score: 9, mood: '🔥 絶好調', note: '8.5時間たっぷり睡眠！全項目ベストの合計5時間半超えを達成。' },
-    { reading_min: 35, exercise_min: 30, it_min: 75, lang_min: 30, cert_min: 60, sleep_hours: 7.5, mental_score: 8, physical_score: 8, mood: '😆 達成感', note: '7時間半しっかり寝たおかげで、走ってから資格過去問とIT勉強まで集中できた！' },
+    { reading_min: 30, exercise_min: 20, it_min: 50, lang_min: 20, cert_min: 45, sleep_hours: 7.0, mental_score: 7, physical_score: 7, mood: '🙂 ふつう', note: '朝の15分読書からスタート。週の立ち上がりが安定してきた。' },
+    { reading_min: 25, exercise_min: 30, it_min: 55, lang_min: 20, cert_min: 50, sleep_hours: 7.5, mental_score: 8, physical_score: 8, mood: '😆 順調', note: 'ランニング後にシャワーを浴びてすぐ資格＆ITに入るルーティンがハマった。' },
+    { reading_min: 35, exercise_min: 0, it_min: 45, lang_min: 25, cert_min: 40, sleep_hours: 6.5, mental_score: 7, physical_score: 6, mood: '🙂 ふつう', note: '筋肉痛のため運動は休養日。英語シャドーイングを長めに実施。' },
+    { reading_min: 30, exercise_min: 25, it_min: 65, lang_min: 20, cert_min: 55, sleep_hours: 7.0, mental_score: 8, physical_score: 7, mood: '😆 順調', note: 'ITと資格の知識がつながってきて理解スピードが上がった実感あり。' },
+    { reading_min: 20, exercise_min: 15, it_min: 40, lang_min: 15, cert_min: 30, sleep_hours: 5.5, mental_score: 5, physical_score: 5, mood: '😫 ツライ', note: '睡眠5.5時間で眠気が強かった。やはり7時間確保が大事。' },
+    { reading_min: 50, exercise_min: 45, it_min: 95, lang_min: 35, cert_min: 90, sleep_hours: 8.0, mental_score: 9, physical_score: 9, mood: '🔥 最高', note: '8時間睡眠＋朝ロングラン＋資格90分＋開発演習。一気に伸びた日！' },
+    { reading_min: 45, exercise_min: 30, it_min: 80, lang_min: 30, cert_min: 75, sleep_hours: 7.5, mental_score: 8, physical_score: 8, mood: '😆 順調', note: '英語ニュースが前よりスッと聞き取れて嬉しい。資格模試も合格圏。' },
+    { reading_min: 30, exercise_min: 25, it_min: 60, lang_min: 20, cert_min: 45, sleep_hours: 7.0, mental_score: 7, physical_score: 7, mood: '🙂 ふつう', note: '月曜からIT60分・資格45分をキープできたのは大きい。' },
+    { reading_min: 40, exercise_min: 30, it_min: 65, lang_min: 25, cert_min: 55, sleep_hours: 7.5, mental_score: 8, physical_score: 8, mood: '😆 順調', note: '睡眠7.5時間で頭がクリア。読書が面白くて予定より10分延長。' },
+    { reading_min: 25, exercise_min: 0, it_min: 50, lang_min: 20, cert_min: 35, sleep_hours: 6.0, mental_score: 6, physical_score: 5, mood: '😮‍💨 イマイチ', note: '睡眠6時間でややだるい。運動は休んだが学習の連続記録は死守。' },
+    { reading_min: 35, exercise_min: 35, it_min: 70, lang_min: 25, cert_min: 60, sleep_hours: 7.5, mental_score: 8, physical_score: 8, mood: '😆 順調', note: '朝活で先に運動と資格を済ませたので夜の時間も余裕ができた！' },
+    { reading_min: 40, exercise_min: 25, it_min: 65, lang_min: 30, cert_min: 50, sleep_hours: 7.0, mental_score: 8, physical_score: 7, mood: '😆 順調', note: '夜の時間を有効活用。英語リスニングと資格の復習を完走。' },
+    { reading_min: 55, exercise_min: 45, it_min: 105, lang_min: 40, cert_min: 90, sleep_hours: 8.5, mental_score: 9, physical_score: 9, mood: '🔥 最高', note: '8.5時間たっぷり睡眠！全項目ベストの合計5時間半超えを達成。' },
+    { reading_min: 35, exercise_min: 30, it_min: 75, lang_min: 30, cert_min: 60, sleep_hours: 7.5, mental_score: 8, physical_score: 8, mood: '😆 順調', note: '7時間半しっかり寝たおかげで、走ってから資格過去問とIT勉強まで集中できた！' },
   ]
 
   return presets.map((p, idx) => ({
