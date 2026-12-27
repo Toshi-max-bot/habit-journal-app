@@ -22,7 +22,7 @@ export default async function HomePage() {
         supabase
           .from('daily_logs')
           .select(
-            'log_date, reading_min, exercise_min, it_min, lang_min, cert_min, sleep_hours, mental_score, physical_score, mood, note, habit_details'
+            'log_date, reading_min, exercise_min, it_min, lang_min, cert_min, sleep_hours, mental_score, physical_score, mood, note, habit_details, meals'
           )
           .order('log_date', { ascending: true })
           .limit(120),

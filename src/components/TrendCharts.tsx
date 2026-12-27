@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import {
   CONDITION_META,
   HABIT_META,
+  MEAL_META,
   type ChartMode,
   type DailyLog,
   type SeriesKey,
@@ -670,6 +671,27 @@ export function TrendCharts({
                     }}
                   >
                     {h.emoji} {txt}
+                  </span>
+                )
+              })}
+            </div>
+          )}
+          {MEAL_META.some((m) => selectedDay.meals?.[m.key]) && (
+            <div className="flex flex-wrap gap-1">
+              {MEAL_META.map((m) => {
+                const txt = selectedDay.meals?.[m.key]
+                if (!txt) return null
+                return (
+                  <span
+                    key={m.key}
+                    className="px-2 py-0.5 rounded-md text-xs border"
+                    style={{
+                      backgroundColor: m.softBg,
+                      borderColor: m.color,
+                      color: 'var(--fg)',
+                    }}
+                  >
+                    {m.emoji} {m.label}: {txt}
                   </span>
                 )
               })}

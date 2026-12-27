@@ -4,6 +4,8 @@ export type SeriesKey = HabitKey | ConditionKey
 export type ChartMode = 'combo' | 'stacked' | 'grouped' | 'line'
 
 export type HabitDetails = Partial<Record<HabitKey, string>>
+export type MealKey = 'breakfast' | 'lunch' | 'dinner' | 'snack'
+export type MealLog = Partial<Record<MealKey, string>>
 
 export interface DailyLog {
   log_date: string // YYYY-MM-DD
@@ -18,6 +20,7 @@ export interface DailyLog {
   mood: string
   note: string
   habit_details?: HabitDetails
+  meals?: MealLog
 }
 
 export interface UserGoals {
@@ -172,6 +175,50 @@ export const CONDITION_META: ConditionMeta[] = [
   },
 ]
 
+export interface MealMeta {
+  key: MealKey
+  label: string
+  emoji: string
+  placeholder: string
+  color: string
+  softBg: string
+}
+
+export const MEAL_META: MealMeta[] = [
+  {
+    key: 'breakfast',
+    label: '朝食',
+    emoji: '🌅',
+    placeholder: 'オートミール、目玉焼き、コーヒー など',
+    color: 'var(--chart-lang)',
+    softBg: 'var(--soft-lang)',
+  },
+  {
+    key: 'lunch',
+    label: '昼食',
+    emoji: '☀️',
+    placeholder: '鶏むね肉の定食、パスタ、サラダ など',
+    color: 'var(--chart-exercise)',
+    softBg: 'var(--soft-exercise)',
+  },
+  {
+    key: 'dinner',
+    label: '夕食',
+    emoji: '🌙',
+    placeholder: '鮭の塩焼き、味噌汁、玄米 など',
+    color: 'var(--chart-reading)',
+    softBg: 'var(--soft-reading)',
+  },
+  {
+    key: 'snack',
+    label: '間食',
+    emoji: '🍪',
+    placeholder: 'プロテイン、ナッツ、チョコ など',
+    color: 'var(--chart-cert)',
+    softBg: 'var(--soft-cert)',
+  },
+]
+
 export function getTotalActivityMin(log: DailyLog): number {
   return (
     log.reading_min +
@@ -235,6 +282,7 @@ export function createEmptyLog(logDate: string): DailyLog {
     mood: '🙂 ふつう',
     note: '',
     habit_details: {},
+    meals: {},
   }
 }
 
@@ -253,7 +301,7 @@ export function generateSampleLogs(anchorDateISO: string): DailyLog[] {
     { reading_min: 35, exercise_min: 35, it_min: 70, lang_min: 25, cert_min: 60, sleep_hours: 7.5, mental_score: 8, physical_score: 8, mood: '😆 順調', note: '朝活で先に運動と資格を済ませたので夜の時間も余裕ができた！' },
     { reading_min: 40, exercise_min: 25, it_min: 65, lang_min: 30, cert_min: 50, sleep_hours: 7.0, mental_score: 8, physical_score: 7, mood: '😆 順調', note: '夜の時間を有効活用。英語リスニングと資格の復習を完走。' },
     { reading_min: 55, exercise_min: 45, it_min: 105, lang_min: 40, cert_min: 90, sleep_hours: 8.5, mental_score: 9, physical_score: 9, mood: '🔥 最高', note: '8.5時間たっぷり睡眠！全項目ベストの合計5時間半超えを達成。' },
-    { reading_min: 35, exercise_min: 30, it_min: 75, lang_min: 30, cert_min: 60, sleep_hours: 7.5, mental_score: 8, physical_score: 8, mood: '😆 順調', note: '7時間半しっかり寝たおかげで、走ってから資格過去問とIT勉強まで集中できた！', habit_details: { reading: 'Kindle 技術書 1章', exercise: '朝ランニング 5km', it: 'Next.js + Supabase 実装', lang: '英語Podcast シャドーイング', cert: '過去問演習 1セット' } },
+    { reading_min: 35, exercise_min: 30, it_min: 75, lang_min: 30, cert_min: 60, sleep_hours: 7.5, mental_score: 8, physical_score: 8, mood: '😆 順調', note: '7時間半しっかり寝たおかげで、走ってから資格過去問とIT勉強まで集中できた！', habit_details: { reading: 'Kindle 技術書 1章', exercise: '朝ランニング 5km', it: 'Next.js + Supabase 実装', lang: '英語Podcast シャドーイング', cert: '過去問演習 1セット' }, meals: { breakfast: 'オートミール・バナナ・コーヒー', lunch: '鶏むね肉の生姜焼き定食', dinner: '鮭の塩焼き・味噌汁・サラダ', snack: 'プロテイン・素焼きナッツ' } },
   ]
 
   return presets.map((p, idx) => ({

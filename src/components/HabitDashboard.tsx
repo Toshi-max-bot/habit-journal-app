@@ -117,7 +117,7 @@ export function HabitDashboard({
         supabase
           .from('daily_logs')
           .select(
-            'log_date, reading_min, exercise_min, it_min, lang_min, cert_min, sleep_hours, mental_score, physical_score, mood, note, habit_details'
+            'log_date, reading_min, exercise_min, it_min, lang_min, cert_min, sleep_hours, mental_score, physical_score, mood, note, habit_details, meals'
           )
           .order('log_date', { ascending: true })
           .limit(120),
@@ -189,6 +189,7 @@ export function HabitDashboard({
               mood: log.mood,
               note: log.note,
               habit_details: log.habit_details ?? {},
+              meals: log.meals ?? {},
             },
             { onConflict: 'user_id,log_date' }
           )
@@ -205,7 +206,17 @@ export function HabitDashboard({
     (patch: Partial<DailyLog>) => {
       setLogsByDate((prev) => {
         const current = prev[activeDate] ?? createEmptyLog(activeDate)
-        const updated: DailyLog = { ...current, ...patch, log_date: activeDate }
+        const updated: DailyLog = {
+          ...current,
+          ...patch,
+          log_date: activeDate,
+          habit_details: patch.habit_details
+            ? { ...(current.habit_details ?? {}), ...patch.habit_details }
+            : current.habit_details,
+          meals: patch.meals
+            ? { ...(current.meals ?? {}), ...patch.meals }
+            : current.meals,
+        }
         const nextMap = { ...prev, [activeDate]: updated }
 
         if (user) {
@@ -264,6 +275,7 @@ export function HabitDashboard({
           user_id: user.id,
           ...s,
           habit_details: s.habit_details ?? {},
+          meals: s.meals ?? {},
         })),
         { onConflict: 'user_id,log_date' }
       )

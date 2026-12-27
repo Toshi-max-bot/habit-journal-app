@@ -12,9 +12,11 @@ import {
 } from 'lucide-react'
 import {
   HABIT_META,
+  MEAL_META,
   MOOD_OPTIONS,
   type DailyLog,
   type HabitKey,
+  type MealKey,
   type UserGoals,
   formatDateJa,
   formatHoursMins,
@@ -22,7 +24,11 @@ import {
   getTotalActivityMin,
   shiftDateISO,
 } from '@/lib/types'
-import { parseVoiceTranscript } from '@/lib/voice-parser'
+import {
+  getDefaultMealKeyForNow,
+  parseMealsFromTranscript,
+  parseVoiceTranscript,
+} from '@/lib/voice-parser'
 
 interface TodayPanelProps {
   log: DailyLog
@@ -68,12 +74,15 @@ export function TodayPanel({
 }: TodayPanelProps) {
   const [isListening, setIsListening] = useState(false)
   const [listeningHabitKey, setListeningHabitKey] = useState<HabitKey | null>(null)
+  const [listeningMealTarget, setListeningMealTarget] = useState<MealKey | 'all' | null>(null)
+  const [mealVoiceStatus, setMealVoiceStatus] = useState<string | null>(null)
   const [speechSupported, setSpeechSupported] = useState(true)
   const [transcript, setTranscript] = useState('')
   const [detectedBadges, setDetectedBadges] = useState<string[]>([])
   const [voiceMessage, setVoiceMessage] = useState<string | null>(null)
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null)
   const habitRecognitionRef = useRef<BrowserSpeechRecognition | null>(null)
+  const mealRecognitionRef = useRef<BrowserSpeechRecognition | null>(null)
 
   useEffect(() => {
     const w = window as unknown as {
@@ -86,6 +95,7 @@ export function TodayPanel({
     return () => {
       recognitionRef.current?.stop()
       habitRecognitionRef.current?.stop()
+      mealRecognitionRef.current?.stop()
     }
   }, [])
 
@@ -108,6 +118,10 @@ export function TodayPanel({
       setIsListening(false)
       return
     }
+    habitRecognitionRef.current?.stop()
+    setListeningHabitKey(null)
+    mealRecognitionRef.current?.stop()
+    setListeningMealTarget(null)
 
     const w = window as unknown as {
       SpeechRecognition?: new () => BrowserSpeechRecognition
@@ -185,7 +199,9 @@ export function TodayPanel({
     }
     habitRecognitionRef.current?.stop()
     recognitionRef.current?.stop()
+    mealRecognitionRef.current?.stop()
     setIsListening(false)
+    setListeningMealTarget(null)
 
     const w = window as unknown as {
       SpeechRecognition?: new () => BrowserSpeechRecognition
@@ -231,6 +247,104 @@ export function TodayPanel({
 
     habitRecognitionRef.current = recognition
     setListeningHabitKey(key)
+    recognition.start()
+  }
+
+  const updateMeal = (key: MealKey, value: string) => {
+    onUpdateLog({
+      meals: {
+        ...(log.meals ?? {}),
+        [key]: value,
+      },
+    })
+  }
+
+  const toggleMealVoice = (target: MealKey | 'all') => {
+    if (listeningMealTarget === target) {
+      mealRecognitionRef.current?.stop()
+      setListeningMealTarget(null)
+      return
+    }
+    mealRecognitionRef.current?.stop()
+    habitRecognitionRef.current?.stop()
+    recognitionRef.current?.stop()
+    setIsListening(false)
+    setListeningHabitKey(null)
+
+    const w = window as unknown as {
+      SpeechRecognition?: new () => BrowserSpeechRecognition
+      webkitSpeechRecognition?: new () => BrowserSpeechRecognition
+    }
+    const SpeechRec = w.SpeechRecognition || w.webkitSpeechRecognition
+    if (!SpeechRec) {
+      setSpeechSupported(false)
+      setMealVoiceStatus('このブラウザは音声認識に未対応です。テキストで直接入力できます。')
+      return
+    }
+
+    const recognition = new SpeechRec()
+    recognition.lang = 'ja-JP'
+    recognition.continuous = target === 'all'
+    recognition.interimResults = true
+
+    let latest = ''
+    recognition.onresult = (event) => {
+      let combined = ''
+      for (let i = 0; i < event.results.length; i++) {
+        combined += event.results[i][0].transcript
+      }
+      latest = combined.trim()
+      if (latest && target !== 'all') {
+        updateMeal(target, latest)
+      } else if (latest && target === 'all') {
+        setMealVoiceStatus(`聞き取り中: 「${latest}」`)
+      }
+    }
+
+    recognition.onerror = (event) => {
+      setListeningMealTarget(null)
+      if (event.error === 'not-allowed') {
+        setMealVoiceStatus('マイク権限が拒否されました。ブラウザ設定でマイクを許可してください。')
+      } else {
+        setMealVoiceStatus(`音声認識エラー (${event.error})`)
+      }
+    }
+
+    recognition.onend = () => {
+      setListeningMealTarget(null)
+      if (!latest) return
+      if (target !== 'all') {
+        updateMeal(target, latest)
+        const meta = MEAL_META.find((m) => m.key === target)
+        setMealVoiceStatus(`${meta?.emoji ?? ''} ${meta?.label ?? ''}に反映しました`)
+        return
+      }
+      const parsed = parseMealsFromTranscript(latest)
+      if (parsed.detectedLabels.length > 0) {
+        onUpdateLog({
+          meals: {
+            ...(log.meals ?? {}),
+            ...parsed.meals,
+          },
+        })
+        setMealVoiceStatus(`${parsed.detectedLabels.join('・')}を自動反映しました`)
+      } else {
+        const fallbackKey = getDefaultMealKeyForNow()
+        const meta = MEAL_META.find((m) => m.key === fallbackKey)
+        updateMeal(fallbackKey, latest)
+        setMealVoiceStatus(
+          `${meta?.emoji ?? ''}${meta?.label ?? ''}に記録しました（朝・昼・夜・間食をつけると自動振り分けされます）`
+        )
+      }
+    }
+
+    mealRecognitionRef.current = recognition
+    setListeningMealTarget(target)
+    setMealVoiceStatus(
+      target === 'all'
+        ? '聞き取り中… 例「朝はトースト、昼はカレー、間食にナッツ」（もう一度押すと反映）'
+        : '聞き取り中… 食べたものをお話しください'
+    )
     recognition.start()
   }
 
@@ -337,10 +451,10 @@ export function TodayPanel({
           <div>
             <div className="text-xs font-bold flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--primary)' }} />
-              声で全9項目をまとめて入力
+              声でまとめて一括入力
             </div>
             <div className="text-xs mt-0.5" style={{ color: 'var(--fg-muted)' }}>
-              読書・運動・IT・言語・資格・睡眠・心身点数・感想を一発反映
+              読書・運動・IT・言語・資格・睡眠・心身点数・食事・感想を一発反映
             </div>
           </div>
           <button
@@ -725,6 +839,107 @@ export function TodayPanel({
             </div>
           )
         })}
+      </div>
+
+      {/* Meals Voice & Text Log Card */}
+      <div
+        className="rounded-xl border p-3 space-y-2.5"
+        style={{
+          backgroundColor: 'var(--surface-subtle)',
+          borderColor: 'var(--border)',
+        }}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <span className="text-xs font-bold">🍽️ 今日食べたもの</span>
+            <div className="text-xs mt-0.5" style={{ color: 'var(--fg-muted)' }}>
+              朝・昼・夜・間食を声でまとめて、または個別に記録
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => toggleMealVoice('all')}
+            className={`px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 shrink-0 transition-transform active:scale-95 ${
+              listeningMealTarget === 'all' ? 'animate-pulse' : ''
+            }`}
+            style={{
+              backgroundColor:
+                listeningMealTarget === 'all' ? 'var(--danger)' : 'var(--soft-primary)',
+              color:
+                listeningMealTarget === 'all' ? '#ffffff' : 'var(--primary)',
+              border: `1px solid ${
+                listeningMealTarget === 'all' ? 'var(--danger)' : 'var(--primary)'
+              }`,
+            }}
+          >
+            {listeningMealTarget === 'all' ? (
+              <>
+                <MicOff className="w-3.5 h-3.5" /> 停止して反映
+              </>
+            ) : (
+              <>
+                <Mic className="w-3.5 h-3.5" /> まとめて声入力
+              </>
+            )}
+          </button>
+        </div>
+
+        <div className="space-y-1.5">
+          {MEAL_META.map((meal) => {
+            const isActive = listeningMealTarget === meal.key
+            return (
+              <div key={meal.key} className="flex items-center gap-1.5">
+                <span
+                  className="text-xs font-semibold w-14 shrink-0"
+                  style={{ color: 'var(--fg-muted)' }}
+                >
+                  {meal.emoji} {meal.label}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => toggleMealVoice(meal.key)}
+                  className={`p-1.5 rounded-lg shrink-0 transition-all hover:opacity-90 ${
+                    isActive ? 'animate-pulse' : ''
+                  }`}
+                  style={{
+                    backgroundColor: isActive ? 'var(--danger)' : meal.softBg,
+                    color: isActive ? '#ffffff' : meal.color,
+                    border: `1px solid ${isActive ? 'var(--danger)' : meal.color}`,
+                  }}
+                  title={`${meal.label}を音声で入力`}
+                  aria-label={`${meal.label}を音声で入力`}
+                >
+                  {isActive ? (
+                    <MicOff className="w-3.5 h-3.5" />
+                  ) : (
+                    <Mic className="w-3.5 h-3.5" />
+                  )}
+                </button>
+                <input
+                  type="text"
+                  value={log.meals?.[meal.key] ?? ''}
+                  onChange={(e) => updateMeal(meal.key, e.target.value)}
+                  placeholder={
+                    isActive ? '聞き取り中… 食べたものをお話しください' : meal.placeholder
+                  }
+                  className="flex-1 min-w-0 rounded-lg border px-2.5 py-1 text-xs focus:outline-none"
+                  style={{
+                    backgroundColor: 'var(--surface)',
+                    borderColor: isActive ? meal.color : 'var(--border)',
+                    color: 'var(--fg)',
+                  }}
+                  aria-label={`${meal.label}の記録`}
+                />
+              </div>
+            )
+          })}
+        </div>
+
+        {mealVoiceStatus && (
+          <div className="text-xs font-medium" style={{ color: 'var(--success)' }}>
+            {mealVoiceStatus}
+          </div>
+        )}
       </div>
 
       {/* Mood & Reflection Journal */}

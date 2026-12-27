@@ -1,4 +1,4 @@
-import type { DailyLog } from './types'
+import type { DailyLog, MealKey, MealLog } from './types'
 
 export interface VoiceParseResult {
   patch: Partial<DailyLog>
@@ -97,6 +97,85 @@ function inferMood(text: string, mental?: number): string | null {
   return null
 }
 
+const MEAL_TOKEN_RE =
+  /(朝食|朝ごはん|朝ご飯|朝飯|朝メシ|モーニング|朝は|昼食|昼ごはん|昼ご飯|昼飯|昼メシ|ランチ|お昼は|お昼|昼は|夕食|夕飯|晩ごはん|晩ご飯|晩飯|夜ごはん|夜ご飯|ディナー|夜は|間食|おやつ|夜食|お菓子|スナック|補食)(?:は|に|で|が|を|：|:|\s)*/g
+
+function tokenToMealKey(token: string): MealKey {
+  if (/^(朝食|朝ごはん|朝ご飯|朝飯|朝メシ|モーニング|朝は)$/.test(token)) {
+    return 'breakfast'
+  }
+  if (/^(昼食|昼ごはん|昼ご飯|昼飯|昼メシ|ランチ|お昼は|お昼|昼は)$/.test(token)) {
+    return 'lunch'
+  }
+  if (/^(夕食|夕飯|晩ごはん|晩ご飯|晩飯|夜ごはん|夜ご飯|ディナー|夜は)$/.test(token)) {
+    return 'dinner'
+  }
+  return 'snack'
+}
+
+function cleanMealSegment(raw: string): string {
+  let s = raw.trim()
+  // Stop if another habit/condition phrase begins inside the segment
+  s = s.split(
+    /(?:。|！|!|\n|(?:、|,)\s*(?:読書|運動|ランニング|筋トレ|IT|英語|言語|資格|睡眠|メンタル|体調|今日は|あと))/
+  )[0]
+  s = s
+    .replace(/^[、,・\s]+/, '')
+    .replace(
+      /(?:を食べました|を食べた|食べました|食べた|を飲みました|を飲んだ|飲みました|飲んだ|にしました|にした|でした|だった|です|だよ|よ|ね)+$/g,
+      ''
+    )
+    .replace(/[、,。\s]+$/, '')
+    .trim()
+  return s
+}
+
+export function getDefaultMealKeyForNow(): MealKey {
+  const hour = new Date().getHours()
+  if (hour >= 5 && hour < 11) return 'breakfast'
+  if (hour >= 11 && hour < 15) return 'lunch'
+  if (hour >= 15 && hour < 18) return 'snack'
+  return 'dinner'
+}
+
+export function parseMealsFromTranscript(raw: string): {
+  meals: MealLog
+  detectedLabels: string[]
+} {
+  const text = raw.trim()
+  if (!text) return { meals: {}, detectedLabels: [] }
+
+  const matches: Array<{ key: MealKey; start: number; contentStart: number }> = []
+  const re = new RegExp(MEAL_TOKEN_RE.source, 'g')
+  let m: RegExpExecArray | null
+  while ((m = re.exec(text)) !== null) {
+    matches.push({
+      key: tokenToMealKey(m[1]),
+      start: m.index,
+      contentStart: m.index + m[0].length,
+    })
+  }
+
+  const meals: MealLog = {}
+  for (let i = 0; i < matches.length; i++) {
+    const cur = matches[i]
+    const nextStart = i + 1 < matches.length ? matches[i + 1].start : text.length
+    const segment = cleanMealSegment(text.slice(cur.contentStart, nextStart))
+    if (segment) {
+      meals[cur.key] = meals[cur.key] ? `${meals[cur.key]}・${segment}` : segment
+    }
+  }
+
+  const labelMap: Record<MealKey, string> = {
+    breakfast: '🌅朝食',
+    lunch: '☀️昼食',
+    dinner: '🌙夕食',
+    snack: '🍪間食',
+  }
+  const detectedLabels = (Object.keys(meals) as MealKey[]).map((k) => labelMap[k])
+  return { meals, detectedLabels }
+}
+
 export function parseVoiceTranscript(raw: string): VoiceParseResult {
   const cleaned = normalizeJapaneseNumbers(raw.trim())
   const patch: Partial<DailyLog> = {}
@@ -153,6 +232,12 @@ export function parseVoiceTranscript(raw: string): VoiceParseResult {
   const mood = inferMood(cleaned, mental ?? undefined)
   if (mood) {
     patch.mood = mood
+  }
+
+  const mealParsed = parseMealsFromTranscript(raw)
+  if (mealParsed.detectedLabels.length > 0) {
+    patch.meals = mealParsed.meals
+    detectedFields.push(...mealParsed.detectedLabels)
   }
 
   if (raw.trim().length > 0) {
