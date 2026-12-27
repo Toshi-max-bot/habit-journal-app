@@ -736,7 +736,7 @@ export function TodayPanel({
         }}
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-bold">✍️ 今日の感想 &amp; 気分</span>
+          <span className="text-xs font-bold">✍️ 今日の気分＆感想</span>
           <span className="text-xs font-medium" style={{ color: 'var(--fg-muted)' }}>
             {log.mood}
           </span>
