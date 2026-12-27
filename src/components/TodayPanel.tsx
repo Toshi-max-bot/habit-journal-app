@@ -394,7 +394,7 @@ export function TodayPanel({
           <div className="text-base font-bold font-mono tabular-nums">
             {Number(log.sleep_hours).toFixed(1)}h
           </div>
-          <div className="flex justify-center gap-1">
+          <div className="flex justify-center gap-1.5">
             <button
               type="button"
               onClick={() =>
@@ -402,10 +402,11 @@ export function TodayPanel({
                   sleep_hours: Math.max(0, Math.round((log.sleep_hours - 0.5) * 2) / 2),
                 })
               }
-              className="w-7 h-6 rounded-md text-xs font-mono font-bold border"
+              className="w-7 h-6 rounded-md text-xs font-mono font-semibold hover:opacity-90"
               style={{
-                backgroundColor: 'var(--surface)',
-                borderColor: 'var(--border-strong)',
+                backgroundColor: 'var(--soft-sleep)',
+                color: 'var(--chart-sleep)',
+                border: '1px solid var(--chart-sleep)',
               }}
             >
               −
@@ -417,10 +418,11 @@ export function TodayPanel({
                   sleep_hours: Math.min(24, Math.round((log.sleep_hours + 0.5) * 2) / 2),
                 })
               }
-              className="w-7 h-6 rounded-md text-xs font-mono font-bold border"
+              className="w-7 h-6 rounded-md text-xs font-mono font-semibold hover:opacity-90"
               style={{
-                backgroundColor: 'var(--surface)',
-                borderColor: 'var(--border-strong)',
+                backgroundColor: 'var(--soft-sleep)',
+                color: 'var(--chart-sleep)',
+                border: '1px solid var(--chart-sleep)',
               }}
             >
               ＋
@@ -442,16 +444,17 @@ export function TodayPanel({
           <div className="text-base font-bold font-mono tabular-nums">
             {log.mental_score} <span className="text-xs font-normal">/10</span>
           </div>
-          <div className="flex justify-center gap-1">
+          <div className="flex justify-center gap-1.5">
             <button
               type="button"
               onClick={() =>
                 onUpdateLog({ mental_score: Math.max(1, log.mental_score - 1) })
               }
-              className="w-7 h-6 rounded-md text-xs font-mono font-bold border"
+              className="w-7 h-6 rounded-md text-xs font-mono font-semibold hover:opacity-90"
               style={{
-                backgroundColor: 'var(--surface)',
-                borderColor: 'var(--border-strong)',
+                backgroundColor: 'var(--soft-mental)',
+                color: 'var(--chart-mental)',
+                border: '1px solid var(--chart-mental)',
               }}
             >
               −
@@ -461,10 +464,11 @@ export function TodayPanel({
               onClick={() =>
                 onUpdateLog({ mental_score: Math.min(10, log.mental_score + 1) })
               }
-              className="w-7 h-6 rounded-md text-xs font-mono font-bold border"
+              className="w-7 h-6 rounded-md text-xs font-mono font-semibold hover:opacity-90"
               style={{
-                backgroundColor: 'var(--surface)',
-                borderColor: 'var(--border-strong)',
+                backgroundColor: 'var(--soft-mental)',
+                color: 'var(--chart-mental)',
+                border: '1px solid var(--chart-mental)',
               }}
             >
               ＋
@@ -486,16 +490,17 @@ export function TodayPanel({
           <div className="text-base font-bold font-mono tabular-nums">
             {log.physical_score} <span className="text-xs font-normal">/10</span>
           </div>
-          <div className="flex justify-center gap-1">
+          <div className="flex justify-center gap-1.5">
             <button
               type="button"
               onClick={() =>
                 onUpdateLog({ physical_score: Math.max(1, log.physical_score - 1) })
               }
-              className="w-7 h-6 rounded-md text-xs font-mono font-bold border"
+              className="w-7 h-6 rounded-md text-xs font-mono font-semibold hover:opacity-90"
               style={{
-                backgroundColor: 'var(--surface)',
-                borderColor: 'var(--border-strong)',
+                backgroundColor: 'var(--soft-physical)',
+                color: 'var(--chart-physical)',
+                border: '1px solid var(--chart-physical)',
               }}
             >
               −
@@ -505,10 +510,11 @@ export function TodayPanel({
               onClick={() =>
                 onUpdateLog({ physical_score: Math.min(10, log.physical_score + 1) })
               }
-              className="w-7 h-6 rounded-md text-xs font-mono font-bold border"
+              className="w-7 h-6 rounded-md text-xs font-mono font-semibold hover:opacity-90"
               style={{
-                backgroundColor: 'var(--surface)',
-                borderColor: 'var(--border-strong)',
+                backgroundColor: 'var(--soft-physical)',
+                color: 'var(--chart-physical)',
+                border: '1px solid var(--chart-physical)',
               }}
             >
               ＋
