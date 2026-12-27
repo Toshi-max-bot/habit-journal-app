@@ -1,0 +1,665 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Mic,
+  MicOff,
+  Sparkles,
+  Check,
+  Calendar,
+} from 'lucide-react'
+import {
+  HABIT_META,
+  MOOD_OPTIONS,
+  type DailyLog,
+  type HabitKey,
+  type UserGoals,
+  formatDateJa,
+  formatHoursMins,
+  getTodayISO,
+  getTotalActivityMin,
+  shiftDateISO,
+} from '@/lib/types'
+import { parseVoiceTranscript } from '@/lib/voice-parser'
+
+interface TodayPanelProps {
+  log: DailyLog
+  goals: UserGoals
+  onChangeDate: (iso: string) => void
+  onUpdateLog: (patch: Partial<DailyLog>) => void
+}
+
+interface BrowserSpeechRecognition {
+  lang: string
+  continuous: boolean
+  interimResults: boolean
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null
+  onerror: ((event: { error: string }) => void) | null
+  onend: (() => void) | null
+  start: () => void
+  stop: () => void
+}
+
+interface SpeechRecognitionEventLike {
+  results: ArrayLike<{
+    isFinal: boolean
+    0: { transcript: string }
+  }>
+}
+
+const VOICE_EXAMPLES = [
+  {
+    label: '好調な日の例',
+    text: '今日は7時間半寝て体調8点、メンタル9点。資格勉強60分、IT勉強45分、読書30分、ランニング30分、英語20分やった！朝しっかり寝たから過去問がはかどった。',
+  },
+  {
+    label: '忙しい日の例',
+    text: '昨夜は6時間睡眠で体調6点、メンタル7点。運動は休みにして、資格45分と読書15分、英語15分だけなんとか続けた！',
+  },
+]
+
+export function TodayPanel({
+  log,
+  goals,
+  onChangeDate,
+  onUpdateLog,
+}: TodayPanelProps) {
+  const [isListening, setIsListening] = useState(false)
+  const [speechSupported, setSpeechSupported] = useState(true)
+  const [transcript, setTranscript] = useState('')
+  const [detectedBadges, setDetectedBadges] = useState<string[]>([])
+  const [voiceMessage, setVoiceMessage] = useState<string | null>(null)
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null)
+
+  useEffect(() => {
+    const w = window as unknown as {
+      SpeechRecognition?: new () => BrowserSpeechRecognition
+      webkitSpeechRecognition?: new () => BrowserSpeechRecognition
+    }
+    if (!w.SpeechRecognition && !w.webkitSpeechRecognition) {
+      setSpeechSupported(false)
+    }
+    return () => {
+      recognitionRef.current?.stop()
+    }
+  }, [])
+
+  const applyVoiceText = (rawText: string) => {
+    const trimmed = rawText.trim()
+    if (!trimmed) return
+    const result = parseVoiceTranscript(trimmed)
+    onUpdateLog(result.patch)
+    setDetectedBadges(result.detectedFields)
+    setVoiceMessage(
+      result.detectedFields.length > 0
+        ? `${result.detectedFields.length}項目を自動反映しました`
+        : '感想として反映しました'
+    )
+  }
+
+  const toggleVoiceRecognition = () => {
+    if (isListening) {
+      recognitionRef.current?.stop()
+      setIsListening(false)
+      return
+    }
+
+    const w = window as unknown as {
+      SpeechRecognition?: new () => BrowserSpeechRecognition
+      webkitSpeechRecognition?: new () => BrowserSpeechRecognition
+    }
+    const SpeechRec = w.SpeechRecognition || w.webkitSpeechRecognition
+    if (!SpeechRec) {
+      setSpeechSupported(false)
+      setVoiceMessage(
+        'このブラウザは音声認識に未対応です。下のテキスト欄またはサンプルボタンをお試しください。'
+      )
+      return
+    }
+
+    const recognition = new SpeechRec()
+    recognition.lang = 'ja-JP'
+    recognition.continuous = true
+    recognition.interimResults = true
+
+    let latestText = ''
+    recognition.onresult = (event) => {
+      let combined = ''
+      for (let i = 0; i < event.results.length; i++) {
+        combined += event.results[i][0].transcript
+      }
+      latestText = combined
+      setTranscript(combined)
+    }
+
+    recognition.onerror = (event) => {
+      setIsListening(false)
+      if (event.error === 'not-allowed') {
+        setVoiceMessage('マイク権限が拒否されました。ブラウザ設定でマイクを許可してください。')
+      } else {
+        setVoiceMessage(`音声認識エラー (${event.error})`)
+      }
+    }
+
+    recognition.onend = () => {
+      setIsListening(false)
+      if (latestText.trim()) {
+        applyVoiceText(latestText)
+      }
+    }
+
+    recognitionRef.current = recognition
+    setVoiceMessage('聞き取り中… 話し終えたらもう一度ボタンを押してください')
+    setDetectedBadges([])
+    setTranscript('')
+    setIsListening(true)
+    recognition.start()
+  }
+
+  const adjustHabit = (key: HabitKey, delta: number) => {
+    const meta = HABIT_META.find((m) => m.key === key)
+    if (!meta) return
+    const nextVal = Math.max(0, Math.min(1440, log[meta.field] + delta))
+    onUpdateLog({ [meta.field]: nextVal })
+  }
+
+  const totalMin = getTotalActivityMin(log)
+  const pct = Math.min(100, Math.round((totalMin / Math.max(1, goals.daily_target_min)) * 100))
+  const todayISO = getTodayISO()
+  const isToday = log.log_date === todayISO
+
+  return (
+    <section
+      className="rounded-2xl border p-4 sm:p-5 space-y-4 shadow-sm"
+      style={{
+        backgroundColor: 'var(--surface)',
+        borderColor: 'var(--border)',
+      }}
+    >
+      {/* Date Navigation & Daily Total */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => onChangeDate(shiftDateISO(log.log_date, -1))}
+            className="p-1.5 rounded-lg border transition-colors hover:opacity-80"
+            style={{
+              backgroundColor: 'var(--surface-subtle)',
+              borderColor: 'var(--border)',
+            }}
+            aria-label="前日へ"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          <div className="px-2">
+            <div className="text-xs font-medium" style={{ color: 'var(--fg-muted)' }}>
+              {isToday ? '今日の記録' : '過去の記録を編集'}
+            </div>
+            <div className="text-sm font-bold flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5" style={{ color: 'var(--primary)' }} />
+              <span className="font-mono">{formatDateJa(log.log_date)}</span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onChangeDate(shiftDateISO(log.log_date, 1))}
+            className="p-1.5 rounded-lg border transition-colors hover:opacity-80"
+            style={{
+              backgroundColor: 'var(--surface-subtle)',
+              borderColor: 'var(--border)',
+            }}
+            aria-label="翌日へ"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+          {!isToday && (
+            <button
+              type="button"
+              onClick={() => onChangeDate(todayISO)}
+              className="ml-1 px-2 py-1 rounded-md text-xs font-semibold"
+              style={{
+                backgroundColor: 'var(--soft-primary)',
+                color: 'var(--primary)',
+              }}
+            >
+              今日へ
+            </button>
+          )}
+        </div>
+
+        <div className="text-right">
+          <div className="text-xs" style={{ color: 'var(--fg-muted)' }}>
+            活動合計 ({pct}%)
+          </div>
+          <div
+            className="text-lg font-bold font-mono tabular-nums"
+            style={{ color: 'var(--primary)' }}
+          >
+            {formatHoursMins(totalMin)}
+          </div>
+        </div>
+      </div>
+
+      {/* Daily Progress Bar */}
+      <div
+        className="h-2 rounded-full overflow-hidden"
+        style={{ backgroundColor: 'var(--surface-subtle)' }}
+      >
+        <div
+          className="h-full rounded-full transition-all duration-300"
+          style={{
+            width: `${pct}%`,
+            backgroundColor: pct >= 100 ? 'var(--success)' : 'var(--primary)',
+          }}
+        />
+      </div>
+
+      {/* Voice-First 9-Item Input Card */}
+      <div
+        className="rounded-2xl border p-3.5 space-y-2.5"
+        style={{
+          backgroundColor: 'var(--soft-primary)',
+          borderColor: 'var(--primary)',
+        }}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <div className="text-xs font-bold flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--primary)' }} />
+              声で全9項目をまとめて入力
+            </div>
+            <div className="text-xs mt-0.5" style={{ color: 'var(--fg-muted)' }}>
+              読書・運動・IT・言語・資格・睡眠・心身点数・感想を一発反映
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={toggleVoiceRecognition}
+            className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 transition-transform active:scale-95 ${
+              isListening ? 'animate-pulse' : ''
+            }`}
+            style={{
+              backgroundColor: isListening ? 'var(--danger)' : 'var(--primary)',
+              color: 'var(--primary-fg)',
+            }}
+          >
+            {isListening ? (
+              <>
+                <MicOff className="w-3.5 h-3.5" /> 停止して反映
+              </>
+            ) : (
+              <>
+                <Mic className="w-3.5 h-3.5" /> 声で入力
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Editable transcript / manual natural-language box */}
+        <div className="flex gap-1.5">
+          <input
+            type="text"
+            value={transcript}
+            onChange={(e) => setTranscript(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') applyVoiceText(transcript)
+            }}
+            placeholder={
+              speechSupported
+                ? '例: 7時間半寝て体調8点、メンタル9点、資格60分、IT45分やった'
+                : '音声の代わりに自然文で入力して「反映」を押せます'
+            }
+            className="flex-1 min-w-0 rounded-xl border px-3 py-2 text-xs focus:outline-none"
+            style={{
+              backgroundColor: 'var(--surface)',
+              borderColor: 'var(--border-strong)',
+              color: 'var(--fg)',
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => applyVoiceText(transcript)}
+            disabled={!transcript.trim()}
+            className="px-3 py-2 rounded-xl text-xs font-semibold shrink-0 disabled:opacity-40"
+            style={{
+              backgroundColor: 'var(--surface)',
+              border: '1px solid var(--border-strong)',
+              color: 'var(--fg)',
+            }}
+          >
+            反映
+          </button>
+        </div>
+
+        {/* Quick Voice Examples */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs" style={{ color: 'var(--fg-muted)' }}>
+            お試し:
+          </span>
+          {VOICE_EXAMPLES.map((ex) => (
+            <button
+              key={ex.label}
+              type="button"
+              onClick={() => {
+                setTranscript(ex.text)
+                applyVoiceText(ex.text)
+              }}
+              className="px-2 py-0.5 rounded-full text-xs border transition-opacity hover:opacity-80"
+              style={{
+                backgroundColor: 'var(--surface)',
+                borderColor: 'var(--border-strong)',
+              }}
+            >
+              ▶ {ex.label}
+            </button>
+          ))}
+        </div>
+
+        {voiceMessage && (
+          <div className="text-xs font-medium flex flex-wrap items-center gap-1.5 pt-0.5">
+            <span className="inline-flex items-center gap-1" style={{ color: 'var(--success)' }}>
+              <Check className="w-3.5 h-3.5" /> {voiceMessage}
+            </span>
+            {detectedBadges.map((b) => (
+              <span
+                key={b}
+                className="px-2 py-0.5 rounded-full text-xs font-mono"
+                style={{
+                  backgroundColor: 'var(--surface)',
+                  border: '1px solid var(--border)',
+                }}
+              >
+                {b}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Sleep, Mental & Physical Condition Strip */}
+      <div className="grid grid-cols-3 gap-2">
+        {/* Sleep */}
+        <div
+          className="rounded-xl border p-2.5 text-center space-y-1.5"
+          style={{
+            backgroundColor: 'var(--soft-sleep)',
+            borderColor: 'var(--border)',
+          }}
+        >
+          <div className="text-xs font-semibold" style={{ color: 'var(--fg-muted)' }}>
+            😴 睡眠時間
+          </div>
+          <div className="text-base font-bold font-mono tabular-nums">
+            {Number(log.sleep_hours).toFixed(1)}h
+          </div>
+          <div className="flex justify-center gap-1">
+            <button
+              type="button"
+              onClick={() =>
+                onUpdateLog({
+                  sleep_hours: Math.max(0, Math.round((log.sleep_hours - 0.5) * 2) / 2),
+                })
+              }
+              className="w-7 h-6 rounded-md text-xs font-mono font-bold border"
+              style={{
+                backgroundColor: 'var(--surface)',
+                borderColor: 'var(--border-strong)',
+              }}
+            >
+              −
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                onUpdateLog({
+                  sleep_hours: Math.min(24, Math.round((log.sleep_hours + 0.5) * 2) / 2),
+                })
+              }
+              className="w-7 h-6 rounded-md text-xs font-mono font-bold border"
+              style={{
+                backgroundColor: 'var(--surface)',
+                borderColor: 'var(--border-strong)',
+              }}
+            >
+              ＋
+            </button>
+          </div>
+        </div>
+
+        {/* Mental */}
+        <div
+          className="rounded-xl border p-2.5 text-center space-y-1.5"
+          style={{
+            backgroundColor: 'var(--soft-mental)',
+            borderColor: 'var(--border)',
+          }}
+        >
+          <div className="text-xs font-semibold" style={{ color: 'var(--fg-muted)' }}>
+            🧠 メンタル
+          </div>
+          <div className="text-base font-bold font-mono tabular-nums">
+            {log.mental_score} <span className="text-xs font-normal">/10</span>
+          </div>
+          <div className="flex justify-center gap-1">
+            <button
+              type="button"
+              onClick={() =>
+                onUpdateLog({ mental_score: Math.max(1, log.mental_score - 1) })
+              }
+              className="w-7 h-6 rounded-md text-xs font-mono font-bold border"
+              style={{
+                backgroundColor: 'var(--surface)',
+                borderColor: 'var(--border-strong)',
+              }}
+            >
+              −
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                onUpdateLog({ mental_score: Math.min(10, log.mental_score + 1) })
+              }
+              className="w-7 h-6 rounded-md text-xs font-mono font-bold border"
+              style={{
+                backgroundColor: 'var(--surface)',
+                borderColor: 'var(--border-strong)',
+              }}
+            >
+              ＋
+            </button>
+          </div>
+        </div>
+
+        {/* Physical */}
+        <div
+          className="rounded-xl border p-2.5 text-center space-y-1.5"
+          style={{
+            backgroundColor: 'var(--soft-physical)',
+            borderColor: 'var(--border)',
+          }}
+        >
+          <div className="text-xs font-semibold" style={{ color: 'var(--fg-muted)' }}>
+            💪 体調
+          </div>
+          <div className="text-base font-bold font-mono tabular-nums">
+            {log.physical_score} <span className="text-xs font-normal">/10</span>
+          </div>
+          <div className="flex justify-center gap-1">
+            <button
+              type="button"
+              onClick={() =>
+                onUpdateLog({ physical_score: Math.max(1, log.physical_score - 1) })
+              }
+              className="w-7 h-6 rounded-md text-xs font-mono font-bold border"
+              style={{
+                backgroundColor: 'var(--surface)',
+                borderColor: 'var(--border-strong)',
+              }}
+            >
+              −
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                onUpdateLog({ physical_score: Math.min(10, log.physical_score + 1) })
+              }
+              className="w-7 h-6 rounded-md text-xs font-mono font-bold border"
+              style={{
+                backgroundColor: 'var(--surface)',
+                borderColor: 'var(--border-strong)',
+              }}
+            >
+              ＋
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* 5 Activity Habit Rows */}
+      <div className="space-y-2">
+        {HABIT_META.map((h) => {
+          const val = log[h.field]
+          const dailyRef = Math.max(15, Math.round(goals[h.goalField] / 7))
+          const barW = Math.min(100, Math.round((val / dailyRef) * 100))
+
+          return (
+            <div
+              key={h.key}
+              className="rounded-xl border p-2.5 space-y-2"
+              style={{
+                backgroundColor: 'var(--surface-subtle)',
+                borderColor: 'var(--border)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: h.color }}
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold truncate">
+                      {h.emoji} {h.label}
+                    </div>
+                    <div className="text-xs truncate" style={{ color: 'var(--fg-muted)' }}>
+                      {h.sourceHint}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => adjustHabit(h.key, -15)}
+                    className="px-1.5 py-1 rounded-md text-xs font-mono border hover:opacity-80"
+                    style={{
+                      backgroundColor: 'var(--surface)',
+                      borderColor: 'var(--border-strong)',
+                    }}
+                  >
+                    -15
+                  </button>
+                  <input
+                    type="number"
+                    min={0}
+                    max={1440}
+                    value={val}
+                    onChange={(e) => {
+                      const n = parseInt(e.target.value || '0', 10)
+                      if (!Number.isNaN(n)) {
+                        onUpdateLog({ [h.field]: Math.max(0, Math.min(1440, n)) })
+                      }
+                    }}
+                    className="w-14 text-center py-1 rounded-md text-xs font-bold font-mono tabular-nums border focus:outline-none"
+                    style={{
+                      backgroundColor: 'var(--surface)',
+                      borderColor: 'var(--border-strong)',
+                    }}
+                    aria-label={`${h.label}（分）`}
+                  />
+                  <span className="text-xs font-mono" style={{ color: 'var(--fg-muted)' }}>
+                    m
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => adjustHabit(h.key, 15)}
+                    className="px-1.5 py-1 rounded-md text-xs font-mono font-semibold hover:opacity-90"
+                    style={{
+                      backgroundColor: h.softBg,
+                      color: h.color,
+                      border: `1px solid ${h.color}`,
+                    }}
+                  >
+                    +15
+                  </button>
+                </div>
+              </div>
+
+              <div
+                className="h-1.5 rounded-full overflow-hidden"
+                style={{ backgroundColor: 'var(--border)' }}
+              >
+                <div
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{ width: `${barW}%`, backgroundColor: h.color }}
+                />
+              </div>
+            </div>
+          )
+        })}
+      </div>
+
+      {/* Mood & Reflection Journal */}
+      <div
+        className="rounded-xl border p-3 space-y-2.5"
+        style={{
+          backgroundColor: 'var(--surface-subtle)',
+          borderColor: 'var(--border)',
+        }}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-bold">✍️ 今日の感想 &amp; 気分</span>
+          <span className="text-xs font-medium" style={{ color: 'var(--fg-muted)' }}>
+            {log.mood}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {MOOD_OPTIONS.map((m) => {
+            const active = log.mood === m
+            return (
+              <button
+                key={m}
+                type="button"
+                onClick={() => onUpdateLog({ mood: m })}
+                className="px-2.5 py-1 rounded-full text-xs border transition-colors"
+                style={{
+                  backgroundColor: active ? 'var(--soft-primary)' : 'var(--surface)',
+                  borderColor: active ? 'var(--primary)' : 'var(--border-strong)',
+                  fontWeight: active ? 700 : 500,
+                }}
+              >
+                {m}
+              </button>
+            )
+          })}
+        </div>
+
+        <textarea
+          rows={3}
+          value={log.note}
+          onChange={(e) => onUpdateLog({ note: e.target.value })}
+          placeholder="今日気づいたことや感想をひとこと（声で話すと自動で入ります）..."
+          className="w-full rounded-xl border p-2.5 text-xs leading-relaxed resize-none focus:outline-none"
+          style={{
+            backgroundColor: 'var(--surface)',
+            borderColor: 'var(--border-strong)',
+            color: 'var(--fg)',
+          }}
+        />
+      </div>
+    </section>
+  )
+}

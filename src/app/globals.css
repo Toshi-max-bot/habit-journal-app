@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --surface-subtle: #f1f5f9;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --fg: #0f172a;
+  --fg-muted: #64748b;
+  --primary: #2563eb;
+  --primary-fg: #ffffff;
+  --success: #16a34a;
+  --warning: #d97706;
+  --danger: #dc2626;
+
+  --chart-reading: #3b82f6;
+  --chart-exercise: #10b981;
+  --chart-it: #8b5cf6;
+  --chart-lang: #f59e0b;
+  --chart-cert: #ec4899;
+  --chart-sleep: #06b6d4;
+  --chart-mental: #a855f7;
+  --chart-physical: #f97316;
+
+  --soft-reading: rgba(59, 130, 246, 0.12);
+  --soft-exercise: rgba(16, 185, 129, 0.12);
+  --soft-it: rgba(139, 92, 246, 0.12);
+  --soft-lang: rgba(245, 158, 11, 0.14);
+  --soft-cert: rgba(236, 72, 153, 0.12);
+  --soft-sleep: rgba(6, 182, 212, 0.13);
+  --soft-mental: rgba(168, 85, 247, 0.13);
+  --soft-physical: rgba(249, 115, 22, 0.13);
+  --soft-primary: rgba(37, 99, 235, 0.12);
+  --soft-success: rgba(22, 163, 74, 0.12);
+}
+
+.dark {
+  --bg: #0b1120;
+  --surface: #111827;
+  --surface-subtle: #1e293b;
+  --border: #1f2937;
+  --border-strong: #334155;
+  --fg: #f8fafc;
+  --fg-muted: #94a3b8;
+  --primary: #3b82f6;
+  --primary-fg: #ffffff;
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+
+  --chart-reading: #60a5fa;
+  --chart-exercise: #34d399;
+  --chart-it: #a78bfa;
+  --chart-lang: #fbbf24;
+  --chart-cert: #f472b6;
+  --chart-sleep: #22d3ee;
+  --chart-mental: #c084fc;
+  --chart-physical: #fb923c;
+
+  --soft-reading: rgba(96, 165, 250, 0.15);
+  --soft-exercise: rgba(52, 211, 153, 0.15);
+  --soft-it: rgba(167, 139, 250, 0.15);
+  --soft-lang: rgba(251, 191, 36, 0.15);
+  --soft-cert: rgba(244, 114, 182, 0.15);
+  --soft-sleep: rgba(34, 211, 238, 0.15);
+  --soft-mental: rgba(192, 132, 252, 0.15);
+  --soft-physical: rgba(251, 146, 60, 0.15);
+  --soft-primary: rgba(59, 130, 246, 0.18);
+  --soft-success: rgba(34, 197, 94, 0.16);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans",
+    "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
