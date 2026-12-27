@@ -643,7 +643,7 @@ export function TrendCharts({
 
         <div className="md:col-span-5 space-y-1.5">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-bold">✍️ 選択日の感想</span>
+            <span className="font-bold">✍️ 選択日の感想 &amp; 取り組みメモ</span>
             <span
               className="px-2 py-0.5 rounded-full border text-xs"
               style={{
@@ -654,6 +654,27 @@ export function TrendCharts({
               {selectedDay.mood}
             </span>
           </div>
+          {HABIT_META.some((h) => selectedDay.habit_details?.[h.key]) && (
+            <div className="flex flex-wrap gap-1">
+              {HABIT_META.map((h) => {
+                const txt = selectedDay.habit_details?.[h.key]
+                if (!txt) return null
+                return (
+                  <span
+                    key={h.key}
+                    className="px-2 py-0.5 rounded-md text-xs border"
+                    style={{
+                      backgroundColor: h.softBg,
+                      borderColor: h.color,
+                      color: 'var(--fg)',
+                    }}
+                  >
+                    {h.emoji} {txt}
+                  </span>
+                )
+              })}
+            </div>
+          )}
           <p
             className="text-xs rounded-xl p-2.5 leading-relaxed min-h-[54px]"
             style={{

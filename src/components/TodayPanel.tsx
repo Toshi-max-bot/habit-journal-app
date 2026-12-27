@@ -67,11 +67,13 @@ export function TodayPanel({
   onUpdateLog,
 }: TodayPanelProps) {
   const [isListening, setIsListening] = useState(false)
+  const [listeningHabitKey, setListeningHabitKey] = useState<HabitKey | null>(null)
   const [speechSupported, setSpeechSupported] = useState(true)
   const [transcript, setTranscript] = useState('')
   const [detectedBadges, setDetectedBadges] = useState<string[]>([])
   const [voiceMessage, setVoiceMessage] = useState<string | null>(null)
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null)
+  const habitRecognitionRef = useRef<BrowserSpeechRecognition | null>(null)
 
   useEffect(() => {
     const w = window as unknown as {
@@ -83,6 +85,7 @@ export function TodayPanel({
     }
     return () => {
       recognitionRef.current?.stop()
+      habitRecognitionRef.current?.stop()
     }
   }, [])
 
@@ -163,6 +166,72 @@ export function TodayPanel({
     if (!meta) return
     const nextVal = Math.max(0, Math.min(1440, log[meta.field] + delta))
     onUpdateLog({ [meta.field]: nextVal })
+  }
+
+  const updateHabitDetail = (key: HabitKey, value: string) => {
+    onUpdateLog({
+      habit_details: {
+        ...(log.habit_details ?? {}),
+        [key]: value,
+      },
+    })
+  }
+
+  const toggleHabitVoice = (key: HabitKey) => {
+    if (listeningHabitKey === key) {
+      habitRecognitionRef.current?.stop()
+      setListeningHabitKey(null)
+      return
+    }
+    habitRecognitionRef.current?.stop()
+    recognitionRef.current?.stop()
+    setIsListening(false)
+
+    const w = window as unknown as {
+      SpeechRecognition?: new () => BrowserSpeechRecognition
+      webkitSpeechRecognition?: new () => BrowserSpeechRecognition
+    }
+    const SpeechRec = w.SpeechRecognition || w.webkitSpeechRecognition
+    if (!SpeechRec) {
+      setSpeechSupported(false)
+      setVoiceMessage('このブラウザは音声認識に未対応です。テキストで直接入力できます。')
+      return
+    }
+
+    const recognition = new SpeechRec()
+    recognition.lang = 'ja-JP'
+    recognition.continuous = false
+    recognition.interimResults = true
+
+    let latest = ''
+    recognition.onresult = (event) => {
+      let combined = ''
+      for (let i = 0; i < event.results.length; i++) {
+        combined += event.results[i][0].transcript
+      }
+      latest = combined.trim()
+      if (latest) {
+        updateHabitDetail(key, latest)
+      }
+    }
+
+    recognition.onerror = (event) => {
+      setListeningHabitKey(null)
+      if (event.error === 'not-allowed') {
+        setVoiceMessage('マイク権限が拒否されました。ブラウザ設定でマイクを許可してください。')
+      }
+    }
+
+    recognition.onend = () => {
+      setListeningHabitKey(null)
+      if (latest) {
+        updateHabitDetail(key, latest)
+      }
+    }
+
+    habitRecognitionRef.current = recognition
+    setListeningHabitKey(key)
+    recognition.start()
   }
 
   const totalMin = getTotalActivityMin(log)
@@ -545,13 +614,8 @@ export function TodayPanel({
                     className="w-2.5 h-2.5 rounded-full shrink-0"
                     style={{ backgroundColor: h.color }}
                   />
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold truncate">
-                      {h.emoji} {h.label}
-                    </div>
-                    <div className="text-xs truncate" style={{ color: 'var(--fg-muted)' }}>
-                      {h.sourceHint}
-                    </div>
+                  <div className="text-xs font-bold truncate">
+                    {h.emoji} {h.label}
                   </div>
                 </div>
 
@@ -602,6 +666,51 @@ export function TodayPanel({
                     +15
                   </button>
                 </div>
+              </div>
+
+              {/* Per-habit voice & text detail input */}
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => toggleHabitVoice(h.key)}
+                  className={`p-1.5 rounded-lg shrink-0 transition-all hover:opacity-90 ${
+                    listeningHabitKey === h.key ? 'animate-pulse' : ''
+                  }`}
+                  style={{
+                    backgroundColor:
+                      listeningHabitKey === h.key ? 'var(--danger)' : h.softBg,
+                    color: listeningHabitKey === h.key ? '#ffffff' : h.color,
+                    border: `1px solid ${
+                      listeningHabitKey === h.key ? 'var(--danger)' : h.color
+                    }`,
+                  }}
+                  title={`${h.label}の内容を音声で入力`}
+                  aria-label={`${h.label}の内容を音声で入力`}
+                >
+                  {listeningHabitKey === h.key ? (
+                    <MicOff className="w-3.5 h-3.5" />
+                  ) : (
+                    <Mic className="w-3.5 h-3.5" />
+                  )}
+                </button>
+                <input
+                  type="text"
+                  value={log.habit_details?.[h.key] ?? ''}
+                  onChange={(e) => updateHabitDetail(h.key, e.target.value)}
+                  placeholder={
+                    listeningHabitKey === h.key
+                      ? '聞き取り中… 内容をお話しください'
+                      : `${h.sourceHint}（マイクで音声入力可）`
+                  }
+                  className="flex-1 min-w-0 rounded-lg border px-2.5 py-1 text-xs focus:outline-none"
+                  style={{
+                    backgroundColor: 'var(--surface)',
+                    borderColor:
+                      listeningHabitKey === h.key ? h.color : 'var(--border)',
+                    color: 'var(--fg)',
+                  }}
+                  aria-label={`${h.label}の内容メモ`}
+                />
               </div>
 
               <div

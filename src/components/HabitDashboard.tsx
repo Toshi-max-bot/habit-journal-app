@@ -117,7 +117,7 @@ export function HabitDashboard({
         supabase
           .from('daily_logs')
           .select(
-            'log_date, reading_min, exercise_min, it_min, lang_min, cert_min, sleep_hours, mental_score, physical_score, mood, note'
+            'log_date, reading_min, exercise_min, it_min, lang_min, cert_min, sleep_hours, mental_score, physical_score, mood, note, habit_details'
           )
           .order('log_date', { ascending: true })
           .limit(120),
@@ -188,6 +188,7 @@ export function HabitDashboard({
               physical_score: log.physical_score,
               mood: log.mood,
               note: log.note,
+              habit_details: log.habit_details ?? {},
             },
             { onConflict: 'user_id,log_date' }
           )
@@ -262,6 +263,7 @@ export function HabitDashboard({
         sample.map((s) => ({
           user_id: user.id,
           ...s,
+          habit_details: s.habit_details ?? {},
         })),
         { onConflict: 'user_id,log_date' }
       )

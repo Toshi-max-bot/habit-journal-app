@@ -3,6 +3,8 @@ export type ConditionKey = 'sleep' | 'mental' | 'physical'
 export type SeriesKey = HabitKey | ConditionKey
 export type ChartMode = 'combo' | 'stacked' | 'grouped' | 'line'
 
+export type HabitDetails = Partial<Record<HabitKey, string>>
+
 export interface DailyLog {
   log_date: string // YYYY-MM-DD
   reading_min: number
@@ -15,6 +17,7 @@ export interface DailyLog {
   physical_score: number
   mood: string
   note: string
+  habit_details?: HabitDetails
 }
 
 export interface UserGoals {
@@ -231,6 +234,7 @@ export function createEmptyLog(logDate: string): DailyLog {
     physical_score: 7,
     mood: '🙂 ふつう',
     note: '',
+    habit_details: {},
   }
 }
 
@@ -249,7 +253,7 @@ export function generateSampleLogs(anchorDateISO: string): DailyLog[] {
     { reading_min: 35, exercise_min: 35, it_min: 70, lang_min: 25, cert_min: 60, sleep_hours: 7.5, mental_score: 8, physical_score: 8, mood: '😆 順調', note: '朝活で先に運動と資格を済ませたので夜の時間も余裕ができた！' },
     { reading_min: 40, exercise_min: 25, it_min: 65, lang_min: 30, cert_min: 50, sleep_hours: 7.0, mental_score: 8, physical_score: 7, mood: '😆 順調', note: '夜の時間を有効活用。英語リスニングと資格の復習を完走。' },
     { reading_min: 55, exercise_min: 45, it_min: 105, lang_min: 40, cert_min: 90, sleep_hours: 8.5, mental_score: 9, physical_score: 9, mood: '🔥 最高', note: '8.5時間たっぷり睡眠！全項目ベストの合計5時間半超えを達成。' },
-    { reading_min: 35, exercise_min: 30, it_min: 75, lang_min: 30, cert_min: 60, sleep_hours: 7.5, mental_score: 8, physical_score: 8, mood: '😆 順調', note: '7時間半しっかり寝たおかげで、走ってから資格過去問とIT勉強まで集中できた！' },
+    { reading_min: 35, exercise_min: 30, it_min: 75, lang_min: 30, cert_min: 60, sleep_hours: 7.5, mental_score: 8, physical_score: 8, mood: '😆 順調', note: '7時間半しっかり寝たおかげで、走ってから資格過去問とIT勉強まで集中できた！', habit_details: { reading: 'Kindle 技術書 1章', exercise: '朝ランニング 5km', it: 'Next.js + Supabase 実装', lang: '英語Podcast シャドーイング', cert: '過去問演習 1セット' } },
   ]
 
   return presets.map((p, idx) => ({
